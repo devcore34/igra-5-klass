@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Викторина по математике • 5 класс</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Бесконечная геометрическая анимация на фоне -->
+  <canvas id="geoBgCanvas" class="geo-bg-canvas" aria-hidden="true"></canvas>
+  <!-- Слой конфетти -->
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <!-- Всплывающее уведомление о начислении баллов -->
+  <div id="scoreToast" class="score-toast hidden" aria-live="polite"></div>
+
+  <!-- ==================== СТАРТОВЫЙ ЭКРАН (SPLASH) ==================== -->
+  <section id="splashScreen" class="screen splash-screen">
+    <div class="splash-content">
+      <div class="splash-emblem" aria-hidden="true">
+        <svg class="emblem-svg" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <g class="emblem-ring-outer">
+            <circle cx="90" cy="90" r="82" fill="none" stroke="rgba(96,165,250,0.45)" stroke-width="2" stroke-dasharray="10 8" />
+            <circle cx="90" cy="8" r="5" fill="#fde047" />
+            <circle cx="90" cy="172" r="5" fill="#34d399" />
+          </g>
+          <g class="emblem-ring-inner">
+            <polygon points="90,22 152,130 28,130" fill="rgba(139,92,246,0.18)" stroke="#c4b5fd" stroke-width="3" stroke-linejoin="round" />
+          </g>
+          <g class="emblem-core">
+            <polygon points="90,54 122,72 90,90 58,72" fill="#6ee7b7" stroke="#0b1126" stroke-width="2" />
+            <polygon points="58,72 90,90 90,126 58,108" fill="#10b981" stroke="#0b1126" stroke-width="2" />
+            <polygon points="90,90 122,72 122,108 90,126" fill="#047857" stroke="#0b1126" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+
+      <div id="splashTopicsPreview" class="splash-topics"></div>
+
+      <div class="splash-cta-wrap">
+        <button id="splashStartBtn" class="btn-hero-start" type="button">
+          <span class="hero-start-icon">▶</span>
+          <span>НАЧАТЬ</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ЭКРАН НАСТРОЙКИ ИГРЫ ==================== -->
+  <section id="setupScreen" class="screen setup-screen hidden">
+    <div class="setup-card">
+      <div class="setup-header">
+        <div class="setup-badge">🎓 Интерактивная доска • 5 класс</div>
+        <h1 id="setupQuizTitle">Викторина по математике • 5 класс</h1>
+        <p class="setup-subtitle">Выберите количество команд и проверьте таймер</p>
+      </div>
+
+      <div id="resumeBanner" class="resume-banner hidden">
+        <div>
+          <strong>Найдена незавершённая игра</strong>
+          <p id="resumeSummary">Вы можете продолжить с того же места или начать заново.</p>
+        </div>
+        <button id="resumeGameBtn" class="btn btn-success btn-lg" type="button">▶ Продолжить</button>
+      </div>
+
+      <div class="setup-grid">
+        <div class="setup-block">
+          <label class="field-label" for="teamCountInput">Количество команд</label>
+          <div class="stepper">
+            <button id="teamCountMinus" class="stepper-btn" type="button" aria-label="Уменьшить количество команд">−</button>
+            <input id="teamCountInput" class="stepper-input" type="number" min="1" max="8" value="3" />
+            <button id="teamCountPlus" class="stepper-btn" type="button" aria-label="Увеличить количество команд">+</button>
+          </div>
+        </div>
+
+        <div class="setup-block">
+          <label class="field-label" for="timerSecondsInput">Время на вопрос (секунд)</label>
+          <div class="timer-presets">
+            <button class="preset-btn" type="button" data-seconds="30">30 сек</button>
+            <button class="preset-btn active" type="button" data-seconds="60">1 мин</button>
+            <button class="preset-btn" type="button" data-seconds="90">1.5 мин</button>
+            <input id="timerSecondsInput" class="timer-custom-input" type="number" min="10" max="300" value="60" />
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-block setup-teams-block">
+        <span class="field-label">Названия команд</span>
+        <div id="teamInputsContainer" class="team-inputs-grid"></div>
+      </div>
+
+      <div class="setup-actions">
+        <button id="startGameBtn" class="btn btn-primary btn-xl btn-sheen" type="button">🚀 Начать игру</button>
+        <div class="setup-secondary-actions">
+          <button id="openEditorFromSetupBtn" class="btn btn-ghost btn-sm" type="button">✏️ Редактор тем</button>
+          <button id="setupSoundBtn" class="btn btn-ghost btn-sm" type="button">🔊 Звук: Вкл</button>
+          <button id="setupFullscreenBtn" class="btn btn-ghost btn-sm" type="button">⛶ На весь экран</button>
+          <button id="backToSplashBtn" class="btn btn-ghost btn-sm" type="button">← Заставка</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ОСНОВНОЕ ИГРОВОЕ ПОЛЕ ==================== -->
+  <section id="gameScreen" class="screen game-screen hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 id="boardTitle" class="board-title">Викторина по математике • 5 класс</h1>
+        <span id="progressPill" class="progress-pill">Осталось: 25 / 25</span>
+      </div>
+
+      <div class="topbar-controls">
+        <button id="undoBtn" class="btn btn-icon-text" type="button" title="Отменить последний ответ" disabled>↩ Отменить</button>
+        <button id="soundToggleBtn" class="btn btn-icon-text" type="button" title="Включить или выключить звук">🔊 Звук</button>
+        <button id="fullscreenBtn" class="btn btn-icon-text" type="button" title="На весь экран">⛶ Экран</button>
+        <button id="openEditorBtn" class="btn btn-icon-text" type="button" title="Редактировать вопросы">✏️ Вопросы</button>
+        <button id="finishGameBtn" class="btn btn-gold" type="button" title="Показать итоги">🏆 Итоги</button>
+        <button id="backToSetupBtn" class="btn btn-icon-text" type="button" title="Настройки и новая игра">⚙️ Меню</button>
+      </div>
+    </header>
+
+    <main class="board-wrapper">
+      <div id="quizBoard" class="quiz-board" role="grid" aria-label="Игровое поле викторины"></div>
+    </main>
+
+    <footer id="scoreboard" class="scoreboard" aria-label="Счёт команд"></footer>
+  </section>
+
+  <!-- ==================== МОДАЛЬНОЕ ОКНО ВОПРОСА ==================== -->
+  <div id="questionModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalQuestionText">
+    <div class="question-dialog">
+      <div class="question-header">
+        <div class="question-meta">
+          <span id="modalCategoryBadge" class="category-badge">Геометрия</span>
+          <span id="modalPointsBadge" class="points-badge">100 баллов</span>
+        </div>
+        <div class="question-header-actions">
+          <button id="modalSoundBtn" class="btn btn-ghost btn-sm" type="button">🔊</button>
+          <button id="cancelQuestionBtn" class="btn btn-ghost btn-sm" type="button" title="Закрыть без сохранения результата">✕ Отмена</button>
+        </div>
+      </div>
+
+      <!-- Блок таймера -->
+      <div id="timerSection" class="timer-section">
+        <div class="timer-row">
+          <div id="timerDisplay" class="timer-display">01:00</div>
+          <div class="timer-bar-track">
+            <div id="timerBarFill" class="timer-bar-fill"></div>
+          </div>
+          <div class="timer-controls">
+            <button id="pauseTimerBtn" class="btn btn-ghost btn-sm" type="button">⏸ Пауза</button>
+            <button id="addTimeBtn" class="btn btn-ghost btn-sm" type="button">+15 сек</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Баннер «Время истекло!» -->
+      <div id="timeUpBanner" class="time-up-banner hidden">
+        ⏰ ВРЕМЯ ИСТЕКЛО!
+      </div>
+
+      <!-- Текст вопроса и наглядная фигура (для геометрии) -->
+      <div class="question-body">
+        <div id="questionVisual" class="question-visual hidden"></div>
+        <p id="modalQuestionText" class="question-text"></p>
+      </div>
+
+      <!-- Кнопка «Показать ответ» (до раскрытия ответа) -->
+      <div id="preRevealControls" class="pre-reveal-controls">
+        <button id="revealAnswerBtn" class="btn btn-reveal btn-sheen" type="button">
+          👁 ПОКАЗАТЬ ОТВЕТ
+        </button>
+      </div>
+
+      <!-- Блок ответа большими буквами и выбора команды для начисления баллов -->
+      <div id="answerSection" class="answer-section hidden">
+        <div class="answer-box">
+          <div class="answer-label">ПРАВИЛЬНЫЙ ОТВЕТ</div>
+          <div id="modalAnswerText" class="answer-big-text"></div>
+        </div>
+
+        <div class="decision-section">
+          <div id="decisionPrompt" class="decision-prompt">Начислить баллы команде?</div>
+          <div id="awardButtonsContainer" class="award-buttons-grid"></div>
+          <div class="no-points-row">
+            <button id="noPointsBtn" class="btn btn-danger btn-lg" type="button">❌ Не начислять баллы</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ОКНО РУЧНОЙ ПРАВКИ СЧЁТА ==================== -->
+  <div id="scoreEditModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="small-dialog">
+      <div class="small-dialog-header">
+        <h2 id="scoreEditTeamName">Команда</h2>
+        <button id="closeScoreEditBtn" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <p class="field-hint">Ручная корректировка баллов (если нужно исправить счёт):</p>
+      <div class="score-edit-controls">
+        <button class="btn btn-ghost score-delta-btn" type="button" data-delta="-100">−100</button>
+        <input id="scoreEditInput" class="score-edit-input" type="number" step="50" />
+        <button class="btn btn-ghost score-delta-btn" type="button" data-delta="100">+100</button>
+      </div>
+      <div class="small-dialog-actions">
+        <button id="saveScoreEditBtn" class="btn btn-primary btn-lg" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ОКНО ИТОГОВ / ПОБЕДИТЕЛЕЙ ==================== -->
+  <div id="resultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="results-dialog">
+      <div class="results-header">
+        <div class="results-trophy">🏆</div>
+        <h2>Итоги викторины!</h2>
+        <p id="resultsSubtitle" class="results-subtitle">Поздравляем всех участников!</p>
+      </div>
+
+      <div id="podiumContainer" class="podium-container"></div>
+      <div id="otherTeamsList" class="other-teams-list"></div>
+
+      <div class="results-actions">
+        <button id="closeResultsBtn" class="btn btn-ghost btn-lg" type="button">← Вернуться к полю</button>
+        <button id="newGameFromResultsBtn" class="btn btn-primary btn-lg" type="button">🔄 Новая игра</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== РЕДАКТОР ТЕМ И ВОПРОСОВ ==================== -->
+  <div id="editorModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="editor-dialog">
+      <div class="editor-header">
+        <div>
+          <h2>✏️ Редактор тем и вопросов</h2>
+          <p class="field-hint">Изменения сохраняются автоматически в браузере. Также можно скачать файл резервной копии.</p>
+        </div>
+        <button id="closeEditorBtn" class="btn btn-ghost btn-sm" type="button">✕ Закрыть</button>
+      </div>
+
+      <div class="editor-toolbar">
+        <div class="editor-title-group">
+          <label for="editorQuizTitle">Название игры:</label>
+          <input id="editorQuizTitle" type="text" class="text-input" />
+        </div>
+        <div class="editor-toolbar-btns">
+          <button id="addCategoryBtn" class="btn btn-success btn-sm" type="button">+ Добавить тему</button>
+          <button id="exportJsonBtn" class="btn btn-ghost btn-sm" type="button">⬇ Скачать JSON</button>
+          <label class="btn btn-ghost btn-sm file-btn">
+            ⬆ Загрузить JSON
+            <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+          </label>
+          <button id="resetDefaultQuestionsBtn" class="btn btn-danger btn-sm" type="button">↺ Сбросить к стандартным</button>
+        </div>
+      </div>
+
+      <div id="editorCategoriesList" class="editor-categories-list"></div>
+
+      <div class="editor-footer">
+        <button id="saveEditorBtn" class="btn btn-primary btn-lg" type="button">💾 Сохранить и применить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="visuals.js"></script>
+  <script src="audio.js"></script>
+  <script src="bg-animation.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
