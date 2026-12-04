@@ -180,6 +180,43 @@ window.DEFAULT_QUIZ_DATA = {
           visual: { type: "formula", variant: "triangle-ah-s" }
         }
       ]
+    },
+    {
+      id: "volume-cube-cuboid",
+      name: "Объём куба и кубоида",
+      color: "#06b6d4",
+      questions: [
+        {
+          points: 100,
+          question: "Назовите формулу объёма куба с длиной ребра a.",
+          answer: "V = a · a · a (или V = a³)",
+          visual: { type: "solid", variant: "cube", aLabel: "a", bLabel: "a", cLabel: "a", showV: true }
+        },
+        {
+          points: 200,
+          question: "Назовите формулу объёма кубоида с длиной a, шириной b и высотой c.",
+          answer: "V = a · b · c",
+          visual: { type: "solid", variant: "cuboid", aLabel: "a", bLabel: "b", cLabel: "c", showV: true }
+        },
+        {
+          points: 300,
+          question: "Найдите объём куба, если длина его ребра равна 3 см.",
+          answer: "27 см³ (3 · 3 · 3)",
+          visual: { type: "solid", variant: "cube", aLabel: "3 см", bLabel: "3 см", cLabel: "3 см", showV: true }
+        },
+        {
+          points: 400,
+          question: "Найдите объём кубоида с длиной 5 см, шириной 3 см и высотой 2 см.",
+          answer: "30 см³ (5 · 3 · 2)",
+          visual: { type: "solid", variant: "cuboid", aLabel: "5 см", bLabel: "3 см", cLabel: "2 см", showV: true }
+        },
+        {
+          points: 500,
+          question: "Найдите объём кубоида с длиной 6 см, шириной 4 см и высотой 5 см.",
+          answer: "120 см³ (6 · 4 · 5)",
+          visual: { type: "solid", variant: "cuboid", aLabel: "6 см", bLabel: "4 см", cLabel: "5 см", showV: true }
+        }
+      ]
     }
   ]
 };

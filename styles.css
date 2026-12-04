@@ -780,8 +780,23 @@ body {
 }
 
 .topbar-controls .btn-gold {
-  padding: 8px 14px;
-  font-size: 0.92rem;
+  padding: 8px 13px;
+  font-size: 0.9rem;
+}
+
+.topbar-controls .btn-icon-text {
+  padding: 8px 11px;
+  font-size: 0.9rem;
+}
+
+.btn-wheel-top {
+  background: rgba(236, 72, 153, 0.22);
+  border-color: rgba(244, 114, 182, 0.55);
+  color: #fce7f3;
+}
+
+.btn-wheel-top:hover:not(:disabled) {
+  background: rgba(236, 72, 153, 0.38);
 }
 
 .board-wrapper {
@@ -794,13 +809,13 @@ body {
   width: 100%;
   height: 100%;
   display: grid;
-  gap: clamp(8px, 1.2vh, 12px);
+  gap: clamp(6px, 0.95vh, 10px);
 }
 
 .board-row {
   display: grid;
-  grid-template-columns: minmax(195px, 1.42fr) repeat(5, minmax(0, 1fr));
-  gap: clamp(8px, 1vw, 12px);
+  grid-template-columns: minmax(195px, 1.45fr) repeat(5, minmax(0, 1fr));
+  gap: clamp(6px, 0.9vw, 11px);
   min-height: 0;
 }
 
@@ -809,11 +824,11 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
-  font-size: clamp(1.05rem, 1.9vw, 1.85rem);
+  font-size: clamp(0.96rem, 1.65vw, 1.65rem);
   font-weight: 900;
-  line-height: 1.15;
+  line-height: 1.12;
   color: #ffffff;
   background: linear-gradient(135deg, var(--cat-color, #3b82f6), rgba(15, 23, 42, 0.88));
   border: 2px solid rgba(255, 255, 255, 0.24);
@@ -836,7 +851,7 @@ body {
     linear-gradient(160deg, rgba(29, 45, 102, 0.92) 0%, rgba(19, 31, 74, 0.94) 100%);
   color: var(--gold-bright);
   font-family: inherit;
-  font-size: clamp(1.75rem, 3.4vw, 3.3rem);
+  font-size: clamp(1.55rem, 3vw, 2.95rem);
   font-weight: 900;
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -969,6 +984,27 @@ body {
 .team-score-card.leader {
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(15, 23, 52, 0.94));
   box-shadow: 0 0 24px rgba(251, 191, 36, 0.22);
+}
+
+.team-score-card.first-turn {
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.65), 0 0 26px rgba(251, 191, 36, 0.3);
+}
+
+.first-turn-pill {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #0b1126;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+  animation: pulseBadge 1.9s ease-in-out infinite;
+}
+
+@keyframes pulseBadge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
 }
 
 .team-score-info {
@@ -1506,6 +1542,133 @@ body {
 .no-points-row {
   display: flex;
   justify-content: center;
+}
+
+/* ==================== КОЛЕСО ФОРТУНЫ ==================== */
+
+.wheel-dialog {
+  width: min(760px, 95vw);
+  max-height: 94dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.22), transparent 50%),
+    linear-gradient(170deg, #162352 0%, #0c1430 100%);
+  border: 3px solid rgba(251, 191, 36, 0.5);
+  border-radius: 28px;
+  padding: clamp(16px, 2.2vh, 26px) clamp(20px, 2.6vw, 32px);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), 0 0 50px rgba(245, 158, 11, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 1.8vh, 18px);
+  animation: modalSpringIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wheel-dialog > * {
+  flex-shrink: 0;
+}
+
+.wheel-header {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wheel-header h2 {
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.wheel-subtitle {
+  color: var(--text-muted);
+  font-size: clamp(0.95rem, 1.4vw, 1.12rem);
+  margin-top: 2px;
+}
+
+.wheel-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 14px;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 20px solid transparent;
+  border-right: 20px solid transparent;
+  border-top: 38px solid #ef4444;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.65));
+  z-index: 5;
+  transform-origin: 50% 4px;
+  transition: transform 0.06s ease-out;
+}
+
+.wheel-pointer::after {
+  content: "";
+  position: absolute;
+  top: -36px;
+  left: -11px;
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 22px solid #fde047;
+}
+
+.wheel-pointer.tick-kick {
+  transform: translateX(-50%) rotate(-20deg);
+}
+
+.wheel-canvas {
+  width: clamp(270px, 47vh, 430px);
+  height: clamp(270px, 47vh, 430px);
+  display: block;
+  filter: drop-shadow(0 16px 40px rgba(0, 0, 0, 0.55));
+}
+
+.wheel-result-banner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: clamp(10px, 1.5vh, 14px) 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.2));
+  border: 2.5px solid #34d399;
+  text-align: center;
+  animation: bannerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wheel-result-label {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #6ee7b7;
+}
+
+.wheel-winner-name {
+  font-size: clamp(1.6rem, 3.2vw, 2.5rem);
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+}
+
+.wheel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 /* ==================== РУЧНАЯ ПРАВКА СЧЁТА ==================== */

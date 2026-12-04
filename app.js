@@ -4,8 +4,8 @@
   "use strict";
 
   const STORAGE_KEYS = {
-    QUIZ_DATA: "igra5_quiz_data_v5",
-    GAME_STATE: "igra5_game_state_v5",
+    QUIZ_DATA: "igra5_quiz_data_v6",
+    GAME_STATE: "igra5_game_state_v6",
     SOUND_ENABLED: "igra5_sound_enabled_v1"
   };
 
@@ -42,9 +42,18 @@
     started: false,
     timerSeconds: quizData.timerSeconds || 60,
     teams: [],
+    firstTeamId: null,
     answered: {}, // key: `${catIdx}-${qIdx}` => { teamId: number|null, teamName: string|null, points: number }
     history: []   // стек ходов для отмены
   };
+
+  // Состояние колеса фортуны
+  let wheelAngle = 0;
+  let wheelSpinning = false;
+  let wheelAnimId = null;
+  let wheelSlices = [];
+  let wheelLastSliceIdx = -1;
+  let wheelPointerKickTimer = null;
 
   // Временное состояние открытого вопроса
   let activeQuestion = null; // { catIdx, qIdx, category, question, key, revealed, timeExpired }
@@ -90,6 +99,7 @@
 
     boardTitle: document.getElementById("boardTitle"),
     progressPill: document.getElementById("progressPill"),
+    openWheelBtn: document.getElementById("openWheelBtn"),
     undoBtn: document.getElementById("undoBtn"),
     soundToggleBtn: document.getElementById("soundToggleBtn"),
     fullscreenBtn: document.getElementById("fullscreenBtn"),
@@ -122,6 +132,17 @@
     decisionPrompt: document.getElementById("decisionPrompt"),
     awardButtonsContainer: document.getElementById("awardButtonsContainer"),
     noPointsBtn: document.getElementById("noPointsBtn"),
+
+    // Модалка колеса фортуны
+    wheelModal: document.getElementById("wheelModal"),
+    wheelCanvas: document.getElementById("wheelCanvas"),
+    wheelPointer: document.getElementById("wheelPointer"),
+    wheelResultBanner: document.getElementById("wheelResultBanner"),
+    wheelWinnerName: document.getElementById("wheelWinnerName"),
+    spinWheelBtn: document.getElementById("spinWheelBtn"),
+    confirmWheelWinnerBtn: document.getElementById("confirmWheelWinnerBtn"),
+    skipWheelBtn: document.getElementById("skipWheelBtn"),
+    closeWheelBtn: document.getElementById("closeWheelBtn"),
 
     // Модалка правки счёта
     scoreEditModal: document.getElementById("scoreEditModal"),
@@ -406,6 +427,7 @@
       started: true,
       timerSeconds: seconds,
       teams,
+      firstTeamId: null,
       answered: {},
       history: []
     };
@@ -413,6 +435,13 @@
     saveGameState();
     enterFullscreen();
     showGameScreen(true);
+
+    // Если команд 2 и больше — сразу запускаем Колесо фортуны для выбора первой команды
+    if (teams.length >= 2) {
+      setTimeout(() => {
+        openWheelModal(true);
+      }, 420);
+    }
   }
 
   function resumeSavedGame() {
@@ -542,7 +571,8 @@
     gameState.teams.forEach((team) => {
       const card = document.createElement("div");
       const isLeader = maxScore > 0 && team.score === maxScore;
-      card.className = "team-score-card" + (isLeader ? " leader" : "");
+      const isFirstTurn = gameState.firstTeamId === team.id && getAnsweredCount() === 0;
+      card.className = "team-score-card" + (isLeader ? " leader" : "") + (isFirstTurn ? " first-turn" : "");
       card.style.setProperty("--team-color", team.color);
       card.title = "Нажмите, чтобы скорректировать баллы вручную";
 
@@ -564,6 +594,13 @@
 
       info.appendChild(dot);
       info.appendChild(name);
+
+      if (isFirstTurn) {
+        const badge = document.createElement("span");
+        badge.className = "first-turn-pill";
+        badge.textContent = "🎯 1-й ход";
+        info.appendChild(badge);
+      }
 
       const score = document.createElement("span");
       score.className = "team-score-value" + (animatedTeamId === team.id ? " score-pop" : "");
@@ -833,6 +870,256 @@
     saveGameState();
     renderBoard();
     renderScoreboard();
+  }
+
+  // ==================== КОЛЕСО ФОРТУНЫ ====================
+
+  function buildWheelSlices() {
+    const teams = gameState.teams || [];
+    if (teams.length === 0) return [];
+    // При 2–3 командах дублируем сектора (4 или 6 секторов), чтобы колесо было зрелищнее,
+    // при этом шансы каждой команды остаются абсолютно равными.
+    const repeats = teams.length <= 3 ? 2 : 1;
+    const slices = [];
+    for (let r = 0; r < repeats; r++) {
+      teams.forEach((t) => slices.push(t));
+    }
+    return slices;
+  }
+
+  function getSliceIndexAtPointer(angle, totalSlices) {
+    if (totalSlices <= 0) return 0;
+    const arc = (Math.PI * 2) / totalSlices;
+    const pointerAngle = (Math.PI * 1.5 - angle) % (Math.PI * 2);
+    const normalized = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(normalized / arc) % totalSlices;
+  }
+
+  function drawWheel(angle, bulbPhase = 0) {
+    const canvas = el.wheelCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const size = 440;
+    if (canvas.width !== size * dpr) {
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = size / 2 - 12;
+    const wheelR = outerR - 18;
+    const slices = wheelSlices;
+    const count = slices.length;
+    if (count === 0) return;
+
+    const arc = (Math.PI * 2) / count;
+
+    // Внешний золотой обод
+    const rimGrad = ctx.createRadialGradient(cx, cy, wheelR - 4, cx, cy, outerR);
+    rimGrad.addColorStop(0, "#b45309");
+    rimGrad.addColorStop(0.55, "#fbbf24");
+    rimGrad.addColorStop(1, "#78350f");
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+
+    // Сектора команд
+    for (let i = 0; i < count; i++) {
+      const team = slices[i];
+      const startA = angle + i * arc;
+      const endA = startA + arc;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, wheelR, startA, endA);
+      ctx.closePath();
+
+      ctx.fillStyle = team.color || TEAM_PALETTE[i % TEAM_PALETTE.length];
+      ctx.fill();
+
+      // Лёгкий внутренний градиент глубины
+      const segGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, wheelR);
+      segGrad.addColorStop(0, "rgba(255, 255, 255, 0.22)");
+      segGrad.addColorStop(0.75, "rgba(0, 0, 0, 0)");
+      segGrad.addColorStop(1, "rgba(0, 0, 0, 0.28)");
+      ctx.fillStyle = segGrad;
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Название команды вдоль сектора
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(startA + arc / 2);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+      ctx.shadowBlur = 6;
+      const fontSize = count >= 7 ? 17 : count >= 5 ? 20 : 23;
+      ctx.font = `900 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
+      const label = team.name.length > 15 ? team.name.slice(0, 14) + "…" : team.name;
+      ctx.fillText(label, wheelR - 22, 0);
+      ctx.restore();
+    }
+
+    // Декоративные лампочки по золотому ободу + штырьки на границах секторов
+    const bulbCount = Math.max(12, count * 3);
+    for (let i = 0; i < bulbCount; i++) {
+      const a = angle + (i * Math.PI * 2) / bulbCount;
+      const bx = cx + Math.cos(a) * (wheelR + 9);
+      const by = cy + Math.sin(a) * (wheelR + 9);
+      const lit = (i + Math.floor(bulbPhase)) % 2 === 0;
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = lit ? "#fef08a" : "#78350f";
+      ctx.fill();
+    }
+
+    // Центральный золотой медальон
+    const hubGrad = ctx.createRadialGradient(cx - 6, cy - 6, 4, cx, cy, 38);
+    hubGrad.addColorStop(0, "#fef08a");
+    hubGrad.addColorStop(0.55, "#f59e0b");
+    hubGrad.addColorStop(1, "#92400e");
+    ctx.beginPath();
+    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+    ctx.fillStyle = hubGrad;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.fillStyle = "#0b1126";
+    ctx.font = '900 22px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("★", cx, cy + 1);
+  }
+
+  function kickWheelPointer() {
+    if (!el.wheelPointer) return;
+    el.wheelPointer.classList.add("tick-kick");
+    clearTimeout(wheelPointerKickTimer);
+    wheelPointerKickTimer = setTimeout(() => {
+      el.wheelPointer.classList.remove("tick-kick");
+    }, 65);
+  }
+
+  function openWheelModal(isAutoStart = false) {
+    if (!gameState.teams || gameState.teams.length === 0) return;
+    stopWheelAnimation();
+
+    wheelSlices = buildWheelSlices();
+    wheelLastSliceIdx = getSliceIndexAtPointer(wheelAngle, wheelSlices.length);
+
+    el.wheelResultBanner.classList.add("hidden");
+    el.confirmWheelWinnerBtn.classList.add("hidden");
+    el.spinWheelBtn.classList.remove("hidden");
+    el.spinWheelBtn.disabled = false;
+    el.spinWheelBtn.textContent = "🎡 КРУТИТЬ КОЛЕСО!";
+    el.skipWheelBtn.textContent = isAutoStart ? "Пропустить →" : "Закрыть";
+    el.skipWheelBtn.classList.remove("hidden");
+
+    el.wheelModal.classList.remove("hidden");
+    drawWheel(wheelAngle, 0);
+  }
+
+  function stopWheelAnimation() {
+    if (wheelAnimId) {
+      cancelAnimationFrame(wheelAnimId);
+      wheelAnimId = null;
+    }
+    wheelSpinning = false;
+  }
+
+  function closeWheelModal() {
+    stopWheelAnimation();
+    el.wheelModal.classList.add("hidden");
+  }
+
+  function spinWheel() {
+    if (wheelSpinning || wheelSlices.length === 0) return;
+    wheelSpinning = true;
+
+    el.spinWheelBtn.disabled = true;
+    el.wheelResultBanner.classList.add("hidden");
+    el.confirmWheelWinnerBtn.classList.add("hidden");
+
+    const count = wheelSlices.length;
+    const arc = (Math.PI * 2) / count;
+
+    // Выбираем случайный сектор и случайную точку внутри него (18%..82%), чтобы стрелка не встала на границу
+    const targetSlice = Math.floor(Math.random() * count);
+    const innerOffset = (0.18 + Math.random() * 0.64) * arc;
+    const desiredNormalized = targetSlice * arc + innerOffset;
+
+    // Нужно чтобы (1.5*PI - finalAngle) mod 2*PI === desiredNormalized
+    const baseFinalAngle = ((Math.PI * 1.5 - desiredNormalized) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const currentMod = ((wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    let deltaToTarget = baseFinalAngle - currentMod;
+    if (deltaToTarget < 0) deltaToTarget += Math.PI * 2;
+
+    const fullSpins = 6 + Math.floor(Math.random() * 3); // 6–8 полных оборотов
+    const totalRotation = fullSpins * Math.PI * 2 + deltaToTarget;
+    const startAngle = wheelAngle;
+    const duration = 4500;
+    const startTime = performance.now();
+
+    wheelLastSliceIdx = getSliceIndexAtPointer(wheelAngle, count);
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      // Плавное замедление (easeOutQuint)
+      const eased = 1 - Math.pow(1 - t, 5);
+      wheelAngle = startAngle + totalRotation * eased;
+
+      const currentIdx = getSliceIndexAtPointer(wheelAngle, count);
+      if (currentIdx !== wheelLastSliceIdx) {
+        wheelLastSliceIdx = currentIdx;
+        window.quizAudio.playWheelTick();
+        kickWheelPointer();
+      }
+
+      drawWheel(wheelAngle, elapsed / 140);
+
+      if (t < 1) {
+        wheelAnimId = requestAnimationFrame(step);
+      } else {
+        wheelSpinning = false;
+        wheelAnimId = null;
+
+        const winIdx = getSliceIndexAtPointer(wheelAngle, count);
+        const winner = wheelSlices[winIdx];
+        if (winner) {
+          gameState.firstTeamId = winner.id;
+          saveGameState();
+          renderScoreboard();
+
+          el.wheelWinnerName.textContent = winner.name;
+          el.wheelResultBanner.style.borderColor = winner.color;
+          el.wheelResultBanner.classList.remove("hidden");
+          el.spinWheelBtn.disabled = false;
+          el.spinWheelBtn.textContent = "🔄 Крутить ещё раз";
+          el.confirmWheelWinnerBtn.classList.remove("hidden");
+          el.skipWheelBtn.classList.add("hidden");
+
+          window.quizAudio.playVictory();
+          launchConfetti(120);
+        }
+      }
+    }
+
+    wheelAnimId = requestAnimationFrame(step);
   }
 
   // ==================== РУЧНАЯ ПРАВКА СЧЁТА ====================
@@ -1275,9 +1562,16 @@
     el.fullscreenBtn.addEventListener("click", toggleFullscreen);
 
     // Верхняя панель поля
+    el.openWheelBtn.addEventListener("click", () => openWheelModal(false));
     el.undoBtn.addEventListener("click", undoLastMove);
     el.finishGameBtn.addEventListener("click", showResultsModal);
     el.backToSetupBtn.addEventListener("click", showSetupScreen);
+
+    // Колесо фортуны
+    el.spinWheelBtn.addEventListener("click", spinWheel);
+    el.confirmWheelWinnerBtn.addEventListener("click", closeWheelModal);
+    el.skipWheelBtn.addEventListener("click", closeWheelModal);
+    el.closeWheelBtn.addEventListener("click", closeWheelModal);
 
     // Модалка вопроса
     el.pauseTimerBtn.addEventListener("click", togglePauseTimer);

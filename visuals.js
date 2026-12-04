@@ -15,6 +15,9 @@
     if (visual.type === "formula") {
       return renderFormulaSVG(visual.variant);
     }
+    if (visual.type === "solid") {
+      return renderSolidSVG(visual);
+    }
     return "";
   }
 
@@ -440,6 +443,69 @@
     }
 
     return "";
+  }
+
+  // ==================== 3D КУБ И КУБОИД (НАХОЖДЕНИЕ ОБЪЁМА) ====================
+
+  function renderSolidSVG(cfg) {
+    const isCube = cfg.variant === "cube";
+    const aLabel = cfg.aLabel || "a";
+    const bLabel = cfg.bLabel || (isCube ? aLabel : "b");
+    const cLabel = cfg.cLabel || (isCube ? aLabel : "c");
+
+    // Пропорции изометрической проекции (для кубоида делаем вытянутую форму)
+    const cx = 215;
+    const cy = 104;
+    const lx = isCube ? 62 : 84;  // длина вдоль передней левой грани (a)
+    const ly = isCube ? 32 : 42;
+    const wx = isCube ? 62 : 52;  // ширина вдоль передней правой грани (b)
+    const wy = isCube ? 32 : 26;
+    const h = isCube ? 72 : 58;   // высота (c)
+
+    // 8 вершин параллелепипеда
+    const backTop = [cx + wx - lx, cy - h];
+    const rightTop = [cx + wx, cy - h + ly];
+    const frontTop = [cx, cy - h + ly + wy];
+    const leftTop = [cx - lx, cy - h + wy];
+
+    const backBot = [backTop[0], backTop[1] + h];
+    const rightBot = [rightTop[0], rightTop[1] + h];
+    const frontBot = [frontTop[0], frontTop[1] + h];
+    const leftBot = [leftTop[0], leftTop[1] + h];
+
+    const pts = (arr) => arr.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+
+    // Цвета: яркий бирюзовый (cyan) для кубоида и голубо-бирюзовый для куба
+    const topFill = isCube ? "#67e8f9" : "#a5f3fc";
+    const leftFill = isCube ? "#06b6d4" : "#0891b2";
+    const rightFill = isCube ? "#0e7490" : "#155e75";
+
+    const vLabel = cfg.showV
+      ? `<text x="${((backTop[0] + frontTop[0]) / 2).toFixed(1)}" y="${((backTop[1] + frontTop[1]) / 2 + 8).toFixed(1)}" fill="#083344" font-size="23" font-weight="900" text-anchor="middle">V = ?</text>`
+      : "";
+
+    const italicStyle = /^[a-z]$/i.test(aLabel) ? ' font-style="italic"' : "";
+
+    return `
+      <svg class="geo-svg" viewBox="0 0 430 230" xmlns="http://www.w3.org/2000/svg" role="img">
+        <!-- Видимые грани -->
+        <polygon points="${pts([backTop, rightTop, frontTop, leftTop])}" fill="${topFill}" stroke="#083344" stroke-width="3.2" stroke-linejoin="round" />
+        <polygon points="${pts([leftTop, frontTop, frontBot, leftBot])}" fill="${leftFill}" stroke="#083344" stroke-width="3.2" stroke-linejoin="round" />
+        <polygon points="${pts([frontTop, rightTop, rightBot, frontBot])}" fill="${rightFill}" stroke="#083344" stroke-width="3.2" stroke-linejoin="round" />
+
+        <!-- Пунктирные скрытые рёбра (как в учебнике) -->
+        <line x1="${backTop[0].toFixed(1)}" y1="${backTop[1].toFixed(1)}" x2="${backBot[0].toFixed(1)}" y2="${backBot[1].toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-dasharray="6 5" />
+        <line x1="${backBot[0].toFixed(1)}" y1="${backBot[1].toFixed(1)}" x2="${leftBot[0].toFixed(1)}" y2="${leftBot[1].toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-dasharray="6 5" />
+        <line x1="${backBot[0].toFixed(1)}" y1="${backBot[1].toFixed(1)}" x2="${rightBot[0].toFixed(1)}" y2="${rightBot[1].toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-dasharray="6 5" />
+
+        ${vLabel}
+
+        <!-- Подписи размеров: длина a (слева внизу), ширина b (справа внизу), высота c (справа сбоку) -->
+        <text x="${((leftBot[0] + frontBot[0]) / 2 - 14).toFixed(1)}" y="${((leftBot[1] + frontBot[1]) / 2 + 24).toFixed(1)}" fill="#fde047" font-size="22" font-weight="900"${italicStyle} text-anchor="end">${aLabel}</text>
+        <text x="${((frontBot[0] + rightBot[0]) / 2 + 14).toFixed(1)}" y="${((frontBot[1] + rightBot[1]) / 2 + 24).toFixed(1)}" fill="#fde047" font-size="22" font-weight="900"${italicStyle} text-anchor="start">${bLabel}</text>
+        <text x="${(rightBot[0] + 16).toFixed(1)}" y="${((rightTop[1] + rightBot[1]) / 2 + 7).toFixed(1)}" fill="#fde047" font-size="22" font-weight="900"${italicStyle} text-anchor="start">${cLabel}</text>
+      </svg>
+    `;
   }
 
   window.renderGeometryVisual = renderGeometryVisual;

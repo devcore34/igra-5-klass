@@ -98,6 +98,17 @@ class QuizAudio {
     this._playTone({ freq: 261.63, type: "sine", duration: 0.28, gain: 0.16, delay: 0.14 });
   }
 
+  // Щелчок сектора колеса фортуны
+  playWheelTick() {
+    this._playTone({
+      freq: 820,
+      endFreq: 420,
+      type: "triangle",
+      duration: 0.045,
+      gain: 0.15
+    });
+  }
+
   // Победные фанфары
   playVictory() {
     const melody = [

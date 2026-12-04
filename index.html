@@ -110,6 +110,7 @@
       </div>
 
       <div class="topbar-controls">
+        <button id="openWheelBtn" class="btn btn-icon-text btn-wheel-top" type="button" title="Колесо фортуны: кто отвечает первым">🎡 Колесо</button>
         <button id="undoBtn" class="btn btn-icon-text" type="button" title="Отменить последний ответ" disabled>↩ Отменить</button>
         <button id="soundToggleBtn" class="btn btn-icon-text" type="button" title="Включить или выключить звук">🔊 Звук</button>
         <button id="fullscreenBtn" class="btn btn-icon-text" type="button" title="На весь экран">⛶ Экран</button>
@@ -186,6 +187,35 @@
             <button id="noPointsBtn" class="btn btn-danger btn-lg" type="button">❌ Не начислять баллы</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== КОЛЕСО ФОРТУНЫ ==================== -->
+  <div id="wheelModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="wheelModalTitle">
+    <div class="wheel-dialog">
+      <div class="wheel-header">
+        <div>
+          <h2 id="wheelModalTitle">🎡 Колесо фортуны</h2>
+          <p class="wheel-subtitle">Определяем, какая команда будет отвечать первой!</p>
+        </div>
+        <button id="closeWheelBtn" class="btn btn-ghost btn-sm" type="button">✕ Закрыть</button>
+      </div>
+
+      <div class="wheel-stage">
+        <div id="wheelPointer" class="wheel-pointer" aria-hidden="true"></div>
+        <canvas id="wheelCanvas" class="wheel-canvas" width="440" height="440"></canvas>
+      </div>
+
+      <div id="wheelResultBanner" class="wheel-result-banner hidden">
+        <span class="wheel-result-label">ПЕРВОЙ ОТВЕЧАЕТ:</span>
+        <span id="wheelWinnerName" class="wheel-winner-name">Команда 1</span>
+      </div>
+
+      <div class="wheel-actions">
+        <button id="spinWheelBtn" class="btn btn-gold btn-xl btn-sheen" type="button">🎡 КРУТИТЬ КОЛЕСО!</button>
+        <button id="confirmWheelWinnerBtn" class="btn btn-success btn-xl hidden" type="button">🚀 К игровому полю</button>
+        <button id="skipWheelBtn" class="btn btn-ghost btn-lg" type="button">Пропустить →</button>
       </div>
     </div>
   </div>
