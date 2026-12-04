@@ -54,6 +54,8 @@
   let wheelSlices = [];
   let wheelLastSliceIdx = -1;
   let wheelPointerKickTimer = null;
+  let wheelOffscreen = null;
+  let lastRenderedTimeStr = "";
 
   // Временное состояние открытого вопроса
   let activeQuestion = null; // { catIdx, qIdx, category, question, key, revealed, timeExpired }
@@ -697,6 +699,7 @@
     timerRemainingMs = timerTotalMs;
     timerPaused = false;
     lastBeepSecond = null;
+    lastRenderedTimeStr = "";
     el.pauseTimerBtn.textContent = "⏸ Пауза";
 
     updateTimerVisual();
@@ -734,7 +737,11 @@
     const secLeft = timerRemainingMs / 1000;
     const ratio = timerTotalMs > 0 ? clamp(timerRemainingMs / timerTotalMs, 0, 1) : 0;
 
-    el.timerDisplay.textContent = formatTime(secLeft);
+    const formatted = formatTime(secLeft);
+    if (formatted !== lastRenderedTimeStr) {
+      lastRenderedTimeStr = formatted;
+      el.timerDisplay.textContent = formatted;
+    }
     el.timerBarFill.style.width = `${(ratio * 100).toFixed(1)}%`;
 
     el.timerDisplay.classList.remove("warning", "danger");
@@ -896,20 +903,16 @@
     return Math.floor(normalized / arc) % totalSlices;
   }
 
-  function drawWheel(angle, bulbPhase = 0) {
-    const canvas = el.wheelCanvas;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function prerenderWheelCache() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const size = 440;
-    if (canvas.width !== size * dpr) {
-      canvas.width = size * dpr;
-      canvas.height = size * dpr;
-    }
+    const off = document.createElement("canvas");
+    off.width = Math.round(size * dpr);
+    off.height = Math.round(size * dpr);
+    const ctx = off.getContext("2d");
+    if (!ctx) return null;
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size, size);
 
     const cx = size / 2;
     const cy = size / 2;
@@ -917,7 +920,7 @@
     const wheelR = outerR - 18;
     const slices = wheelSlices;
     const count = slices.length;
-    if (count === 0) return;
+    if (count === 0) return off;
 
     const arc = (Math.PI * 2) / count;
 
@@ -931,10 +934,10 @@
     ctx.fillStyle = rimGrad;
     ctx.fill();
 
-    // Сектора команд
+    // Сектора команд (рисуются один раз!)
     for (let i = 0; i < count; i++) {
       const team = slices[i];
-      const startA = angle + i * arc;
+      const startA = i * arc;
       const endA = startA + arc;
 
       ctx.beginPath();
@@ -945,7 +948,6 @@
       ctx.fillStyle = team.color || TEAM_PALETTE[i % TEAM_PALETTE.length];
       ctx.fill();
 
-      // Лёгкий внутренний градиент глубины
       const segGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, wheelR);
       segGrad.addColorStop(0, "rgba(255, 255, 255, 0.22)");
       segGrad.addColorStop(0.75, "rgba(0, 0, 0, 0)");
@@ -957,7 +959,6 @@
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      // Название команды вдоль сектора
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(startA + arc / 2);
@@ -965,25 +966,12 @@
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#ffffff";
       ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
-      ctx.shadowBlur = 6;
+      ctx.shadowBlur = 5;
       const fontSize = count >= 7 ? 17 : count >= 5 ? 20 : 23;
       ctx.font = `900 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
       const label = team.name.length > 15 ? team.name.slice(0, 14) + "…" : team.name;
       ctx.fillText(label, wheelR - 22, 0);
       ctx.restore();
-    }
-
-    // Декоративные лампочки по золотому ободу + штырьки на границах секторов
-    const bulbCount = Math.max(12, count * 3);
-    for (let i = 0; i < bulbCount; i++) {
-      const a = angle + (i * Math.PI * 2) / bulbCount;
-      const bx = cx + Math.cos(a) * (wheelR + 9);
-      const by = cy + Math.sin(a) * (wheelR + 9);
-      const lit = (i + Math.floor(bulbPhase)) % 2 === 0;
-      ctx.beginPath();
-      ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? "#fef08a" : "#78350f";
-      ctx.fill();
     }
 
     // Центральный золотой медальон
@@ -1004,6 +992,50 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("★", cx, cy + 1);
+
+    return off;
+  }
+
+  function drawWheel(angle, bulbPhase = 0) {
+    const canvas = el.wheelCanvas;
+    if (!canvas || !wheelOffscreen) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const size = 440;
+    const targetW = Math.round(size * dpr);
+    if (canvas.width !== targetW) {
+      canvas.width = targetW;
+      canvas.height = targetW;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const wheelR = size / 2 - 30;
+
+    // 1 быстрый GPU-блит предрендеренного колеса с поворотом
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.drawImage(wheelOffscreen, -cx, -cy, size, size);
+    ctx.restore();
+
+    // Лёгкие мигающие лампочки по ободу
+    const bulbCount = Math.max(12, wheelSlices.length * 3);
+    const phaseInt = Math.floor(bulbPhase);
+    for (let i = 0; i < bulbCount; i++) {
+      const a = angle + (i * Math.PI * 2) / bulbCount;
+      const bx = cx + Math.cos(a) * (wheelR + 9);
+      const by = cy + Math.sin(a) * (wheelR + 9);
+      ctx.fillStyle = (i + phaseInt) % 2 === 0 ? "#fef08a" : "#78350f";
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function kickWheelPointer() {
@@ -1020,6 +1052,7 @@
     stopWheelAnimation();
 
     wheelSlices = buildWheelSlices();
+    wheelOffscreen = prerenderWheelCache();
     wheelLastSliceIdx = getSliceIndexAtPointer(wheelAngle, wheelSlices.length);
 
     el.wheelResultBanner.classList.add("hidden");
