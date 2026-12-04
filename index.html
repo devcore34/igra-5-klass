@@ -14,33 +14,22 @@
   <!-- Всплывающее уведомление о начислении баллов -->
   <div id="scoreToast" class="score-toast hidden" aria-live="polite"></div>
 
-  <!-- ==================== СТАРТОВЫЙ ЭКРАН (SPLASH) ==================== -->
+  <!-- ==================== СТАРТОВЫЙ ЭКРАН (ЧЁРНАЯ ДЫРА) ==================== -->
   <section id="splashScreen" class="screen splash-screen">
-    <div class="splash-content">
-      <div class="splash-emblem" aria-hidden="true">
-        <svg class="emblem-svg" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
-          <g class="emblem-ring-outer">
-            <circle cx="90" cy="90" r="82" fill="none" stroke="rgba(96,165,250,0.45)" stroke-width="2" stroke-dasharray="10 8" />
-            <circle cx="90" cy="8" r="5" fill="#fde047" />
-            <circle cx="90" cy="172" r="5" fill="#34d399" />
-          </g>
-          <g class="emblem-ring-inner">
-            <polygon points="90,22 152,130 28,130" fill="rgba(139,92,246,0.18)" stroke="#c4b5fd" stroke-width="3" stroke-linejoin="round" />
-          </g>
-          <g class="emblem-core">
-            <polygon points="90,54 122,72 90,90 58,72" fill="#6ee7b7" stroke="#0b1126" stroke-width="2" />
-            <polygon points="58,72 90,90 90,126 58,108" fill="#10b981" stroke="#0b1126" stroke-width="2" />
-            <polygon points="90,90 122,72 122,108 90,126" fill="#047857" stroke="#0b1126" stroke-width="2" />
-          </g>
-        </svg>
-      </div>
+    <div class="splash-top-quote">
+      <span class="quote-ornament" aria-hidden="true">✦</span>
+      <p class="philosophy-quote">«Числа правят миром»</p>
+      <span class="philosophy-author">— Пифагор</span>
+    </div>
 
+    <div class="splash-bottom-dock">
       <div id="splashTopicsPreview" class="splash-topics"></div>
 
       <div class="splash-cta-wrap">
         <button id="splashStartBtn" class="btn-hero-start" type="button">
-          <span class="hero-start-icon">▶</span>
+          <span class="hero-start-glyph" aria-hidden="true">✦</span>
           <span>НАЧАТЬ</span>
+          <span class="hero-start-glyph" aria-hidden="true">✦</span>
         </button>
       </div>
     </div>
@@ -296,7 +285,7 @@
   <script src="questions.js"></script>
   <script src="visuals.js"></script>
   <script src="audio.js"></script>
-  <script src="bg-animation.js"></script>
+  <script src="blackhole.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

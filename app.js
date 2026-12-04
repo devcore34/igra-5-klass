@@ -338,6 +338,7 @@
   function handleSplashStart() {
     enterFullscreen();
     window.quizAudio.playCardOpen();
+    window.blackHoleBg?.triggerWarp();
     showSetupScreen();
   }
 
@@ -461,7 +462,7 @@
     el.setupScreen.classList.remove("screen-enter");
     void el.setupScreen.offsetWidth;
     el.setupScreen.classList.add("screen-enter");
-    window.geoBg?.setMode("hero");
+    window.geoBg?.setMode("board");
     renderSetupScreen();
   }
 
